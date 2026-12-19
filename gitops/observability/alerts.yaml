@@ -1,0 +1,58 @@
+# Princípio: alertar por sintoma (o usuário sente) e por saturação (vai sentir).
+# Todo alerta tem summary e runbook_url. Detalhes em docs/MONITORAMENTO.md.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gitea-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: gitea.sintomas
+      rules:
+        - alert: GiteaIndisponivel
+          expr: probe_success{instance=~".*gitea-http.*"} == 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "Gitea não responde ao health check há 2 minutos"
+            runbook_url: "docs/MONITORAMENTO.md#giteaindisponivel"
+        - alert: GiteaLento
+          expr: probe_duration_seconds{instance=~".*gitea-http.*"} > 1
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Health check do Gitea levando mais de 1s por 5 minutos"
+            runbook_url: "docs/MONITORAMENTO.md#gitealento"
+        - alert: GiteaSemMetricas
+          expr: absent(up{job="gitea-http"} == 1)
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Prometheus não está coletando métricas do Gitea"
+            runbook_url: "docs/MONITORAMENTO.md#giteasemmetricas"
+    - name: gitea.saturacao
+      rules:
+        - alert: PodReiniciandoMuito
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"gitea|monitoring"}[15m]) > 3
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} reiniciou mais de 3 vezes em 15 minutos"
+            runbook_url: "docs/MONITORAMENTO.md#podreiniciandomuito"
+        - alert: VolumeEncherandoEm4h
+          expr: |
+            kubelet_volume_stats_available_bytes{namespace=~"gitea|monitoring"} /
+            kubelet_volume_stats_capacity_bytes{namespace=~"gitea|monitoring"} < 0.15
+            and
+            predict_linear(kubelet_volume_stats_available_bytes{namespace=~"gitea|monitoring"}[1h], 4 * 3600) < 0
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Volume {{ $labels.persistentvolumeclaim }} deve encher em menos de 4 horas"
+            runbook_url: "docs/MONITORAMENTO.md#volumeencherandoem4h"
+        - alert: NoComPoucaMemoria
+          expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Nó {{ $labels.instance }} com menos de 10% de memória livre"
+            runbook_url: "docs/MONITORAMENTO.md#nocompoucamemoria"

@@ -1,0 +1,30 @@
+# Loki roda com auth_enabled=false (sem login). Por isso o controle é de rede:
+# só o Alloy (escrita) e o Grafana (leitura) alcançam a porta 3100.
+# Qualquer outro pod do cluster fica sem acesso aos logs.
+# Escopo deliberadamente estreito: um default-deny em todo o namespace monitoring pede
+# mapear antes tudo que o Prometheus raspa (ver docs/SEGURANCA.md).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: loki-restringe-acesso
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: loki
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alloy
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: grafana
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: loki # o próprio Loki (memberlist/gRPC entre componentes)
+      ports:
+        - { protocol: TCP, port: 3100 }
+        - { protocol: TCP, port: 9095 }
+        - { protocol: TCP, port: 7946 }

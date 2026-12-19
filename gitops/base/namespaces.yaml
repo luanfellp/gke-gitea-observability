@@ -1,0 +1,20 @@
+# Pod Security Admission (padrão nativo do Kubernetes).
+# gitea: enforce=baseline e warn/audit=restricted. A intenção é restricted;
+# o aviso mostra o que falta antes de subir o nível (ver docs/SEGURANCA.md).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitea
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+# monitoring: o node-exporter precisa de hostPath/hostNetwork, então não passa em baseline.
+# Por isso este namespace só avisa (warn) e fica isolado dos demais.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/warn: baseline

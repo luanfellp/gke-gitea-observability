@@ -1,0 +1,9 @@
+.terraform/
+*.tfstate*
+*.tfvars
+!terraform.tfvars.example
+.secrets.local
+*.log
+# Plano do Terraform: contém dados do ambiente (como o IP autorizado)
+tfplan
+*.tfplan

@@ -1,0 +1,6 @@
+# Usa todas as regras padrão do gitleaks. Sem lista de exceções: se algo for
+# apontado, o certo é remover o segredo e rotacioná-lo, não silenciar o alerta.
+title = "gke-gitea-observability"
+
+[extend]
+useDefault = true

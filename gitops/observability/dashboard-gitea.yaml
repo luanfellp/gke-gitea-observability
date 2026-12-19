@@ -1,0 +1,49 @@
+# Dashboard provisionado como código: o sidecar do Grafana carrega ConfigMaps com este label.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-gitea
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  gitea.json: |
+    {
+      "title": "Gitea: visão geral",
+      "uid": "f2m-gitea",
+      "schemaVersion": 39,
+      "time": { "from": "now-3h", "to": "now" },
+      "refresh": "30s",
+      "panels": [
+        { "id": 1, "type": "stat", "title": "Disponível (health check)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+          "targets": [ { "expr": "probe_success{instance=~\".*gitea-http.*\"}", "refId": "A" } ],
+          "fieldConfig": { "defaults": { "mappings": [ { "type": "value", "options": { "0": { "text": "FORA", "color": "red" }, "1": { "text": "NO AR", "color": "green" } } } ], "color": { "mode": "fixed", "fixedColor": "green" } } },
+          "options": { "colorMode": "background" } },
+        { "id": 2, "type": "timeseries", "title": "Latência do health check (s)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 6, "y": 0, "w": 9, "h": 8 },
+          "targets": [ { "expr": "probe_duration_seconds{instance=~\".*gitea-http.*\"}", "refId": "A" } ] },
+        { "id": 3, "type": "stat", "title": "Repositórios (métrica do Gitea)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 0, "y": 4, "w": 6, "h": 4 },
+          "targets": [ { "expr": "max(gitea_repositories)", "refId": "A" } ] },
+        { "id": 4, "type": "timeseries", "title": "CPU do pod (cores)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+          "targets": [ { "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"gitea\",container!=\"\"}[5m])) by (pod)", "refId": "A" } ] },
+        { "id": 5, "type": "timeseries", "title": "Memória do pod (bytes)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+          "targets": [ { "expr": "sum(container_memory_working_set_bytes{namespace=\"gitea\",container!=\"\"}) by (pod)", "refId": "A" } ] },
+        { "id": 6, "type": "timeseries", "title": "Reinícios (15 min)",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "gridPos": { "x": 0, "y": 16, "w": 12, "h": 6 },
+          "targets": [ { "expr": "increase(kube_pod_container_status_restarts_total{namespace=\"gitea\"}[15m])", "refId": "A" } ] },
+        { "id": 7, "type": "logs", "title": "Logs do Gitea (Loki)",
+          "gridPos": { "x": 0, "y": 22, "w": 24, "h": 10 },
+          "datasource": { "type": "loki", "uid": "loki" },
+          "targets": [ { "expr": "{namespace=\"gitea\"}", "refId": "A" } ] }
+      ]
+    }

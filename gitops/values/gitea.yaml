@@ -1,0 +1,73 @@
+# SQLite + cache/sessão em memória: remove PostgreSQL e Valkey, que nesta versão do chart
+# dependem de imagens do Bitnami (descontinuadas no registro principal). Para o teste,
+# menos peças = menos coisa para explicar e para quebrar. Produção: Cloud SQL (ver docs).
+replicaCount: 1
+strategy:
+  type: Recreate # PVC ReadWriteOnce: não pode haver dois pods ao mesmo tempo
+
+image:
+  rootless: true # roda sem root dentro do container
+
+postgresql: { enabled: false }
+postgresql-ha: { enabled: false }
+valkey: { enabled: false }
+valkey-cluster: { enabled: false }
+
+persistence:
+  enabled: true
+  size: 5Gi
+  storageClass: standard-rwo
+
+service:
+  http:
+    type: ClusterIP
+    port: 3000
+  ssh:
+    type: ClusterIP
+
+ingress:
+  enabled: false # acesso por port-forward no teste; ver docs/ARQUITETURA.md para o caminho de produção
+
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { memory: 512Mi }
+
+podSecurityContext:
+  fsGroup: 1000
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+  runAsUser: 1000
+  capabilities:
+    drop: [ALL]
+  seccompProfile:
+    type: RuntimeDefault
+
+gitea:
+  admin:
+    existingSecret: gitea-admin # criado por scripts/20-platform.sh, nunca vai para o Git
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+  config:
+    server:
+      # Endereço público (Cloudflare Access na frente). Links e redirecionamentos usam este host.
+      ROOT_URL: https://gitea.luanmoura.com/
+      DOMAIN: gitea.luanmoura.com
+    database:
+      DB_TYPE: sqlite3
+    session:
+      PROVIDER: memory
+    cache:
+      ADAPTER: memory
+    queue:
+      TYPE: level
+    service:
+      DISABLE_REGISTRATION: true
+    security:
+      INSTALL_LOCK: true

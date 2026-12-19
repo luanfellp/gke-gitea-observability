@@ -1,0 +1,81 @@
+# Control plane do GKE é gerenciado: não dá para raspar etcd/scheduler/controller-manager.
+# Desligar evita alertas falsos de "alvo fora do ar".
+defaultRules:
+  rules:
+    etcd: false
+    kubeScheduler: false
+    kubeControllerManager: false
+    kubeProxy: false
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeProxy: { enabled: false }
+
+prometheus:
+  prometheusSpec:
+    retention: 3d
+    # Sem isso o Prometheus só enxerga ServiceMonitor/Probe/Rule com o label do release.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 200m, memory: 1Gi }
+      limits: { memory: 2Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: standard-rwo
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: { storage: 10Gi }
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+    # Secret criado por scripts/26-alertas-discord.sh (a URL do webhook nunca vai ao Git).
+    # Montado em /etc/alertmanager/secrets/alertmanager-discord/webhook_url.
+    secrets: [alertmanager-discord]
+  # Só alertas critical viram mensagem no Discord; o resto (Watchdog, warning) fica na UI
+  # do Alertmanager e no Grafana, para não gerar ruído. send_resolved avisa a recuperação.
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: discord
+          matchers: ['severity="critical"']
+    receivers:
+      - name: "null"
+      - name: discord
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/webhook_url
+            send_resolved: true
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  persistence:
+    enabled: true
+    storageClassName: standard-rwo
+    size: 2Gi
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+  sidecar:
+    dashboards:
+      enabled: true
+      # Só ConfigMaps do namespace monitoring viram dashboard. Com ALL, qualquer namespace
+      # (inclusive um comprometido) poderia injetar painéis no Grafana.
+      searchNamespace: monitoring
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc.cluster.local:3100

@@ -1,0 +1,16 @@
+# Sonda externa: o blackbox exporter faz uma requisição real ao /api/healthz do Gitea.
+# Mede o que o usuário sente (está no ar? quão rápido?), não só o que o pod diz.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: gitea-healthz
+  namespace: monitoring
+spec:
+  interval: 30s
+  module: http_2xx
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - http://gitea-http.gitea.svc.cluster.local:3000/api/healthz

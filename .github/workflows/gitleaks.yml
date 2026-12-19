@@ -1,0 +1,39 @@
+# Procura segredos (senhas, tokens, chaves) em todo o histórico do repositório.
+# Roda a cada push, em pull request e sob demanda. Não usa a action de terceiros:
+# baixa o binário oficial do gitleaks e confere o SHA-256 antes de executar.
+name: gitleaks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Fixado por hash do commit (v7.0.1), não por tag que pode ser movida.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0 # histórico completo: um segredo apagado depois ainda estaria nos commits antigos
+          persist-credentials: false
+
+      - name: Instalar gitleaks (com verificação de integridade)
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tar_file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$tar_file" "$base/$tar_file"
+          curl -sSfL -o "$RUNNER_TEMP/checksums.txt" "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          (cd "$RUNNER_TEMP" && grep " $tar_file\$" checksums.txt | sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/$tar_file" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Varrer o histórico
+        run: '"$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --verbose --exit-code 1'

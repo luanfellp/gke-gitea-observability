@@ -1,0 +1,7 @@
+project_id = "SEU-PROJETO"
+
+# O script 10-terraform.sh preenche o seu IP automaticamente.
+# Use este bloco só se for rodar o terraform à mão:
+master_authorized_cidrs = [
+  { name = "meu-ip", cidr = "203.0.113.10/32" }
+]

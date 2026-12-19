@@ -1,0 +1,22 @@
+# Opcional: fica fora de argocd/apps de propósito. Só entra no cluster quando o operador roda
+# scripts/25-cloudflare-tunnel.sh (que antes cria o Secret com o token). Assim a plataforma
+# base sobe sem depender de conta Cloudflare.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudflare-tunnel
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/luanfellp/gke-gitea-observability.git
+    targetRevision: main
+    path: gitops/cloudflare
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    retry:
+      limit: 5
+      backoff: { duration: 30s, factor: 2, maxDuration: 5m }

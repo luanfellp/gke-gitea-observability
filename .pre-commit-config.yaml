@@ -1,0 +1,7 @@
+# Barra o commit antes de o segredo entrar no histórico (a varredura do CI é a segunda barreira).
+# Uso: pip install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
